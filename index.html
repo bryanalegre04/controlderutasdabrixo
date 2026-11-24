@@ -674,7 +674,7 @@ th{background:linear-gradient(180deg,var(--surface-2),var(--surface))}
       <input type="file" id="inputKml" accept=".kml,.kmz,.xml,.zip" multiple hidden>
       <input type="file" id="inputArchivo" accept=".xlsx,.xls,.xlsm,.csv,.txt" multiple hidden>
       <p class="nota-rail">Puedes subir varios días: cada importación suma y actualiza solo las fechas que trae el archivo.</p>
-      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 16-nov · tiempo extra SIF (v7)</p>
+      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 24-nov · alertas moduladas (v8)</p>
     </div>
 
     <details data-edit>
@@ -1953,7 +1953,7 @@ function construirUnificado() {
       pk: pk, factTot: fTot, pagoTxt: fPago, mk: mk, codigo: codigo, ruta: ruta, cliente: (rd && rd.cliente) || (razonBees[codigo] && razonBees[codigo][1]) || (hr && hr.cliente) || '', clienteHR: (hr && hr.cliente) || '', vehiculo: vehiculo,
       placaKey: placaClave(vehiculo), direccion: (hr && hr.direccion) || (datosCli[codigo] ? datosCli[codigo].d : ''), ciudad: (hr && hr.ciudad) || (datosCli[codigo] ? datosCli[codigo].c : ''),
       viaje: (hr && hr.viaje) || (hlr && hlr.viaje) || '', empresa: empresa, fecha: fecha,
-      alerta: !!(hr && hr.alerta === 'Sí') || alAplica, alertaMotivo: alAplica ? (al.motivo || '') : '', alertaSuperada: !!(al && !alAplica), alertaUsuario: alAplica ? (al.usuario || '') : '', zonaComercial: (hr && hr.zonaComercial) || '', supervisor: (hr && hr.supervisor) || '',
+      alerta: !!(hr && hr.alerta === 'Sí') || alAplica, alertaMotivo: alAplica ? (al.motivo || '') : '', alertaSuperada: !!(al && !alAplica), alertaExcel: !!al, alertaExcelMotivo: al ? (al.motivo || '') : '', alertaUsuario: alAplica ? (al.usuario || '') : '', zonaComercial: (hr && hr.zonaComercial) || '', supervisor: (hr && hr.supervisor) || '',
       transporte: (hr && hr.transporte) || (rd && rd.tour) || '',
       volumenProgramado: vp, volumenEntregado: ve, volumenRechazado: vr,
       estado: estado, fuenteVol: fuenteVol, rechManual: rechManual, sinHoja: !!(rd && !hr), conHl: !!hlr, motivoRechazo: motivo, status: rd ? rd.status : '',
@@ -3881,8 +3881,8 @@ function listasPend() {
   });
   return {
     pend: l.filter(function (r) { return r.estado === 'Pendiente'; }),
-    alert: l.filter(function (r) { return r.alerta; }),
-    noAlert: l.filter(function (r) { return (r.estado === 'Rechazado' || r.estado === 'Parcial') && !r.alerta; }),
+    alert: l.filter(function (r) { return r.alerta || r.alertaExcel; }),   /* alertado = alerta en la hoja de ruta o en el Excel de modulación (aunque Bees ya lo haya rechazado/modificado) */
+    noAlert: l.filter(function (r) { return (r.estado === 'Rechazado' || r.estado === 'Parcial') && !r.alerta && !r.alertaExcel; }),
     todos: l
   };
 }
@@ -3964,7 +3964,7 @@ function exportarPend(cual) {
   if (!lista.length) { avisar('No hay clientes para exportar.', true); return; }
   var filas = lista.map(function (r) {
     return { 'Ruta': r.ruta, 'Viaje': r.viaje || '', 'Empresa': nombreEmpresa(r.empresa), 'Código': r.codigo, 'Cliente': r.cliente, 'Estado en Bees': statusBeesTxt(r), 'Estado': r.estado,
-      'Volumen (hl)': +(r.volumenProgramado || 0).toFixed(3), 'Cajas': r.entregaCjs || 0, 'Alerta': r.alerta ? 'Sí' : 'No',
+      'Volumen (hl)': +(r.volumenProgramado || 0).toFixed(3), 'Cajas': r.entregaCjs || 0, 'Alerta': (r.alerta || r.alertaExcel) ? 'Sí' : 'No',
       'Hora alerta': r.fechaAlerta ? hhmm(r.fechaAlerta) : '', 'Motivo': r.motivoRechazo || '', 'Retroalimentación': r.retro || '' };
   });
   var wb = XLSX.utils.book_new();
