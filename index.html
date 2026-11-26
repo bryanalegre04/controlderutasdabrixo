@@ -701,7 +701,7 @@ table.mat td.cel:hover{outline:2px solid var(--accent);outline-offset:-2px}
       <input type="file" id="inputKml" accept=".kml,.kmz,.xml,.zip" multiple hidden>
       <input type="file" id="inputArchivo" accept=".xlsx,.xls,.xlsm,.csv,.txt" multiple hidden>
       <p class="nota-rail">Puedes subir varios días: cada importación suma y actualiza solo las fechas que trae el archivo.</p>
-      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 26-nov · porcentajes en gráficas circulares (v12)</p>
+      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 26-nov · supervisor por zona (v13)</p>
     </div>
 
     <details data-edit>
@@ -1592,13 +1592,13 @@ function extraerHl(filas) {
 
 /* ---------- ALERTAS DE CLIENTES (Excel de modulación) ---------- */
 var ALIAS_AL = { fecha: ['FECHA'], codigo: ['CODIGO', 'IDCLIENTE'], ruta: ['RUTA'], viaje: ['VIAJE'], cliente: ['CLIENTE'], alerta: ['ALERTA'],
-  mr: ['MR', 'TIPOALERTA'], sub: ['SUBCATEGORIA'], retro: ['RETROALIMENTACION'], estado: ['ESTADOENTREGA', 'ESTADOBEES'], hora: ['FECHAHORAALERTA'], usuario: ['USUARIOALERTA', 'MODULADORA'] };
+  mr: ['MR', 'TIPOALERTA'], sub: ['SUBCATEGORIA'], retro: ['RETROALIMENTACION'], estado: ['ESTADOENTREGA', 'ESTADOBEES'], hora: ['FECHAHORAALERTA'], usuario: ['USUARIOALERTA', 'MODULADORA'], sup: ['SUPERVISOR'], zona: ['ZONA'] };
 function extraerAlertas(filas) {
   var enc = detectarEncabezado(filas, ALIAS_AL, ['codigo', 'alerta', 'mr', 'estado'], 15);
   if (!enc) return null;
   var cols = Object.keys(enc.mapa).map(Number), out = [];
   for (var i = enc.idx + 1; i < filas.length; i++) {
-    var fila = filas[i] || [], r = { fecha: '', codigo: '', ruta: '', viaje: '', cliente: '', alerta: '', mr: '', sub: '', retro: '', estado: '', hora: null, usuario: '' };
+    var fila = filas[i] || [], r = { fecha: '', codigo: '', ruta: '', viaje: '', cliente: '', alerta: '', mr: '', sub: '', retro: '', estado: '', hora: null, usuario: '', sup: '', zona: '' };
     cols.forEach(function (j) {
       var c = enc.mapa[j], v = fila[j];
       if (v === '' || v === null || v === undefined) return;
@@ -2024,7 +2024,7 @@ function construirUnificado() {
       pk: pk, factTot: fTot, pagoTxt: fPago, mk: mk, codigo: codigo, ruta: ruta, cliente: (rd && rd.cliente) || (razonBees[codigo] && razonBees[codigo][1]) || (hr && hr.cliente) || '', clienteHR: (hr && hr.cliente) || '', vehiculo: vehiculo,
       placaKey: placaClave(vehiculo), direccion: (hr && hr.direccion) || (datosCli[codigo] ? datosCli[codigo].d : ''), ciudad: (hr && hr.ciudad) || (datosCli[codigo] ? datosCli[codigo].c : ''),
       viaje: (hr && hr.viaje) || (hlr && hlr.viaje) || '', empresa: empresa, fecha: fecha,
-      alerta: !!(hr && hr.alerta === 'Sí') || alAplica, alertaMotivo: alAplica ? (al.motivo || '') : '', alertaSuperada: !!(al && !alAplica), alertaExcel: !!al, alertaExcelMotivo: al ? (al.motivo || '') : '', alertaUsuario: alAplica ? (al.usuario || '') : '', zonaComercial: (hr && hr.zonaComercial) || '', supervisor: (hr && hr.supervisor) || '',
+      alerta: !!(hr && hr.alerta === 'Sí') || alAplica, alertaMotivo: alAplica ? (al.motivo || '') : '', alertaSuperada: !!(al && !alAplica), alertaExcel: !!al, supAl: al ? (al.sup || '') : '', zonaAl: al ? (al.zona || '') : '', alertaExcelMotivo: al ? (al.motivo || '') : '', alertaUsuario: alAplica ? (al.usuario || '') : '', zonaComercial: (hr && hr.zonaComercial) || '', supervisor: (hr && hr.supervisor) || '',
       transporte: (hr && hr.transporte) || (rd && rd.tour) || '',
       volumenProgramado: vp, volumenEntregado: ve, volumenRechazado: vr,
       estado: estado, fuenteVol: fuenteVol, rechManual: rechManual, sinHoja: !!(rd && !hr), conHl: !!hlr, motivoRechazo: motivo, status: rd ? rd.status : '',
@@ -2473,7 +2473,7 @@ async function importarArchivos(files, tipo) {
           if (faa.indexOf(r.fecha) === -1) return;
           var b = r.fecha + '||' + r.codigo, multi = Object.keys(vPorCli[b]).length > 1;   // el mismo cliente con alerta en dos viajes: una alerta por viaje
           var k = multi && r.viaje ? b + '||' + r.viaje : b;
-          state.alertas[k] = { motivo: (r.mr || r.sub || '').replace(/^NEN-\s*/i, '').trim() || r.retro, mr: r.mr, retro: r.retro, hora: r.hora, usuario: r.usuario, estadoBees: r.estado, viaje: r.viaje || '' };
+          state.alertas[k] = { motivo: (r.mr || r.sub || '').replace(/^NEN-\s*/i, '').trim() || r.retro, mr: r.mr, retro: r.retro, hora: r.hora, usuario: r.usuario, estadoBees: r.estado, viaje: r.viaje || '', sup: r.sup || '', zona: r.zona || '' };
           nAl++;
         });
         faa.forEach(function (f) { fechasNuevas.push(f); });
@@ -3131,8 +3131,19 @@ function motivoRech(r) {
   m = String(m || '').replace(/^NEN-\s*/i, '').replace(/\s+/g, ' ').trim();
   return m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Sin motivo registrado';
 }
-function zonaRech(r) { return (r.zonaComercial || '').trim() || 'Sin zona'; }
-function supRech(r) { return (r.supervisor || '').trim() || 'Sin supervisor'; }
+function zonaRech(r) { return (r.zonaComercial || r.zonaAl || '').trim() || 'Sin zona'; }
+var _zs = null, _zsK = '';
+function mapaZonaSup() {   // zona de ventas -> supervisor más frecuente (hoja de ruta; si falta, el Excel de alertas)
+  var k = (state.hr || []).length + '|' + Object.keys(state.alertas || {}).length;
+  if (_zs && _zsK === k) return _zs;
+  var c = {};
+  function suma(z, sp) { z = (z || '').trim(); sp = (sp || '').trim(); if (!z || !sp) return; (c[z] = c[z] || {})[sp] = (c[z][sp] || 0) + 1; }
+  (state.hr || []).forEach(function (r) { suma(r.zonaComercial, r.supervisor); });
+  Object.keys(state.alertas || {}).forEach(function (a) { var x = state.alertas[a]; suma(x.zona, x.sup); });
+  _zs = {}; Object.keys(c).forEach(function (z) { _zs[z] = Object.keys(c[z]).sort(function (a, b) { return c[z][b] - c[z][a]; })[0]; });
+  _zsK = k; return _zs;
+}
+function supRech(r) { return (r.supervisor || r.supAl || '').trim() || mapaZonaSup()[zonaRech(r)] || 'Sin supervisor'; }
 function hlRechR(r) { return (r.estado === 'Rechazado' || r.fuenteVol === 'hl') ? (r.volumenRechazado || 0) : 0; }
 function valRech(r) { return rechMed === 'hl' ? hlRechR(r) : 1; }
 function fmtVal(v) { return rechMed === 'hl' ? fmtHl(v) : fmtNum(v, 0); }
