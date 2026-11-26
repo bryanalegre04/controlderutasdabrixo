@@ -608,6 +608,33 @@ th{background:linear-gradient(180deg,var(--surface-2),var(--surface))}
 .panel{animation:aparece .5s cubic-bezier(.2,.8,.2,1) both}
 .toast{animation:aparece .3s both;border-left:4px solid var(--accent)}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* ===== v9: avance general y dashboard de rechazo ===== */
+.av-gen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.gauge-card{background:var(--surface-2);border:1px solid var(--line-soft);border-radius:14px;padding:14px;min-width:0}
+.gauge-card h4{margin:0 0 8px;font-size:14px;color:var(--ink-2);font-weight:600}
+.gauge-box{position:relative;height:190px}
+.gauge-c{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.gauge-c b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.gauge-c small{color:var(--ink-3);font-size:12px;margin-top:4px}
+.bar-box{position:relative;height:210px}
+.bar-box.alto{height:300px}
+.bar-scroll{max-height:440px;overflow:auto}
+.rech-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rech-grid .panel{min-width:0}
+.rank{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--bad-soft);color:var(--bad);font-weight:700;font-size:12px}
+.pbar{display:inline-block;height:8px;border-radius:4px;background:var(--e-rec);vertical-align:middle;min-width:2px}
+.sub-row>td{background:var(--surface-2);padding:10px 14px}
+.sub-row .mini-t{width:100%}
+.sub-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.sub-3 h5{margin:0 0 6px;font-size:12.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}
+.clk{cursor:pointer}.clk:hover{background:var(--accent-soft)}
+table.mat td.cel{text-align:center;cursor:pointer;font-variant-numeric:tabular-nums}
+table.mat td.cel:hover{outline:2px solid var(--accent);outline-offset:-2px}
+.caja.ancha{width:min(1100px,100%);max-height:90vh;overflow:auto}
+.drill-chips{display:flex;gap:6px;flex-wrap:wrap}
+.drill-chips button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer}
+.drill-chips button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+@media (max-width:900px){.av-gen,.rech-grid,.sub-3{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -674,7 +701,7 @@ th{background:linear-gradient(180deg,var(--surface-2),var(--surface))}
       <input type="file" id="inputKml" accept=".kml,.kmz,.xml,.zip" multiple hidden>
       <input type="file" id="inputArchivo" accept=".xlsx,.xls,.xlsm,.csv,.txt" multiple hidden>
       <p class="nota-rail">Puedes subir varios días: cada importación suma y actualiza solo las fechas que trae el archivo.</p>
-      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 24-nov · alertas moduladas (v8)</p>
+      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 26-nov · dashboards de avance y rechazo (v9)</p>
     </div>
 
     <details data-edit>
@@ -758,12 +785,12 @@ th{background:linear-gradient(180deg,var(--surface-2),var(--surface))}
       <nav class="tabs" role="tablist" aria-label="Vistas">
         <button class="tab" role="tab" id="tab-sif" data-vista="sif" aria-selected="true">Semáforo SIF</button>
         <button class="tab" role="tab" id="tab-avance" data-vista="avance" aria-selected="false">Avance de rutas</button>
+        <button class="tab" role="tab" id="tab-rech" data-vista="rech" aria-selected="false">Dashboard de rechazo</button>
         <button class="tab" role="tab" id="tab-mapa" data-vista="mapa" aria-selected="false">Mapa y tracking</button>
         <button class="tab" role="tab" id="tab-pend" data-vista="pend" aria-selected="false">Pendientes y alertas</button>
         <button class="tab" role="tab" id="tab-dash" data-vista="dash" aria-selected="false">Dashboard HL</button>
         <button class="tab" role="tab" id="tab-recargas" data-vista="recargas" aria-selected="false">Recargas (viaje 2 y 3)</button>
         <button class="tab" role="tab" id="tab-docs" data-vista="docs" aria-selected="false">Marcajes y facturas</button>
-        <button class="tab" role="tab" id="tab-clientes" data-vista="clientes" aria-selected="false">Detalle de clientes</button>
       </nav>
 
       <!-- ====== SEMÁFORO SIF ====== -->
@@ -811,6 +838,15 @@ th{background:linear-gradient(180deg,var(--surface-2),var(--surface))}
           </select>
           <input type="search" id="faTexto" placeholder="Buscar código o cliente" aria-label="Buscar código o cliente">
         </div></div>
+        <div class="panel" id="panelAvGen">
+          <div class="panel-h"><h2>Avance general</h2><p id="avGenSub"></p></div>
+          <div class="av-gen">
+            <div class="gauge-card"><h4>Avance en clientes</h4><div class="gauge-box"><canvas id="cvAvCli" role="img" aria-label="Avance en clientes"></canvas><div class="gauge-c" id="gcCli"></div></div><div class="leyenda-v" id="leyAvCli"></div></div>
+            <div class="gauge-card"><h4>Avance en hectolitros</h4><div class="gauge-box"><canvas id="cvAvHl" role="img" aria-label="Avance en hectolitros"></canvas><div class="gauge-c" id="gcHl"></div></div><div class="leyenda-v" id="leyAvHl"></div></div>
+            <div class="gauge-card"><h4>Avance por empresa</h4><div class="bar-box"><canvas id="cvAvEmp" role="img" aria-label="Avance por empresa"></canvas></div></div>
+          </div>
+          <div class="gauge-card" style="margin-top:14px"><h4>Avance por ruta <span class="txt-mut" style="font-weight:400">(clientes y hl atendidos)</span></h4><div class="bar-scroll"><div id="boxAvRuta" style="position:relative"><canvas id="cvAvRuta" role="img" aria-label="Avance por ruta"></canvas></div></div></div>
+        </div>
         <div class="dos-col">
           <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
             <div class="tiles" id="tilesCli"></div>
@@ -827,6 +863,47 @@ th{background:linear-gradient(180deg,var(--surface-2),var(--surface))}
           <div class="tabla-wrap"><table id="tablaAv"></table></div>
         </div>
         <div id="panelAnomalias"></div>
+      </section>
+
+      <!-- ====== DASHBOARD DE RECHAZO ====== -->
+      <section id="vista-rech" class="vista" aria-labelledby="tab-rech" hidden style="flex-direction:column;gap:16px;margin-top:16px">
+        <div class="panel"><div class="filtros" id="filtrosRech">
+          <select id="frPeriodo" aria-label="Periodo"><option value="dia">Día seleccionado</option><option value="todos">Todos los días cargados</option></select>
+          <select id="frEmpresa" aria-label="Empresa"></select>
+          <select id="frSup" aria-label="Supervisor de ventas"></select>
+          <select id="frZona" aria-label="Zona de ventas"></select>
+          <select id="frRuta" aria-label="Ruta"></select>
+          <select id="frTipo" aria-label="Tipo"><option value="ambos">Rechazados y parciales</option><option value="Rechazado">Solo rechazados</option><option value="Parcial">Solo parciales</option></select>
+          <div class="seg-vista" id="frMed" role="group" aria-label="Medir por"><button type="button" data-med="cli" aria-pressed="true">Clientes</button><button type="button" data-med="hl" aria-pressed="false">Hl</button></div>
+          <button class="btn chico" type="button" id="btnExpRech">Exportar a Excel</button>
+        </div></div>
+        <div class="tiles" id="tilesRech"></div>
+        <div class="rech-grid">
+          <div class="panel"><div class="panel-h"><h2>Motivos de rechazo</h2><p>clic en una barra para abrir sus clientes</p></div><div class="bar-box alto"><canvas id="cvRMot" role="img" aria-label="Motivos de rechazo"></canvas></div></div>
+          <div class="panel"><div class="panel-h"><h2>Motivos de las alertas</h2><p>todas las alertas (aunque Bees ya tenga estado)</p></div><div class="bar-box alto"><canvas id="cvRAle" role="img" aria-label="Motivos de las alertas"></canvas></div></div>
+          <div class="panel"><div class="panel-h"><h2>Por zona de ventas</h2><p>según la hoja de ruta</p></div><div class="bar-box alto"><canvas id="cvRZona" role="img" aria-label="Rechazo por zona de ventas"></canvas></div></div>
+          <div class="panel"><div class="panel-h"><h2>Por supervisor de ventas</h2><p>según la hoja de ruta</p></div><div class="bar-box alto"><canvas id="cvRSup" role="img" aria-label="Rechazo por supervisor de ventas"></canvas></div></div>
+          <div class="panel"><div class="panel-h"><h2>Rechazado vs parcial</h2></div><div class="donut-box"><canvas id="cvRTipo" role="img" aria-label="Rechazado vs parcial"></canvas></div><div class="leyenda-v" id="leyRTipo"></div></div>
+          <div class="panel"><div class="panel-h"><h2>Con alerta vs sin alerta</h2></div><div class="donut-box"><canvas id="cvRAl" role="img" aria-label="Con alerta o sin alerta"></canvas></div><div class="leyenda-v" id="leyRAl"></div></div>
+        </div>
+        <div class="panel" id="panelRDia"><div class="panel-h"><h2>Evolución diaria</h2><p>rechazados y parciales por día</p></div><div class="bar-box"><canvas id="cvRDia" role="img" aria-label="Evolución diaria del rechazo"></canvas></div></div>
+        <div class="panel">
+          <div class="panel-h"><h2>Top offenders de ruta</h2><p>clic en una ruta para abrirla por motivos</p></div>
+          <div class="tabla-wrap"><table id="tablaRRuta"></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h2>Top offenders de motivo</h2><p>clic en un motivo para ver en qué rutas, zonas y supervisores ocurre</p></div>
+          <div class="tabla-wrap"><table id="tablaRMot"></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h2>Matriz de motivos</h2>
+            <div class="seg-vista" id="frMat" role="group" aria-label="Cruzar por"><button type="button" data-mat="sup" aria-pressed="true">Supervisor</button><button type="button" data-mat="zona" aria-pressed="false">Zona</button><button type="button" data-mat="ruta" aria-pressed="false">Ruta</button></div></div>
+          <div class="tabla-wrap"><table id="tablaRMat" class="mat"></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h2>Top clientes con rechazo</h2><p id="subRCli"></p></div>
+          <div class="tabla-wrap"><table id="tablaRCli"></table></div>
+        </div>
       </section>
 
       <!-- ====== MAPA Y TRACKING ====== -->
@@ -972,14 +1049,6 @@ th{background:linear-gradient(180deg,var(--surface-2),var(--surface))}
         </div>
       </section>
 
-      <section id="vista-clientes" class="vista" aria-labelledby="tab-clientes" hidden style="flex-direction:column;gap:16px;margin-top:16px">
-        <div class="panel">
-          <div class="panel-h"><h2>Detalle de clientes</h2><p id="contCli"></p></div>
-          <p class="txt-mut" style="margin:0 0 10px">Usa los filtros de la pestaña «Avance de rutas».</p>
-          <div class="tabla-wrap"><table id="tablaCli"></table></div>
-          <div style="margin-top:10px"><button class="btn chico" type="button" id="btnMasCli" hidden>Mostrar más</button></div>
-        </div>
-      </section>
     </div>
   </main>
 </div>
@@ -2159,7 +2228,6 @@ var ORDEN_SEM = { rojo: 0, amarillo: 1, verde: 2, gris: 3 };
 var fechaSel = '';
 var vista = 'sif';
 var expandidas = {};
-var limiteCli = 300;
 var chartTL = null, chartDonut = null;
 
 /* ---------------- almacenamiento (IndexedDB con respaldo) ---------------- */
@@ -2995,21 +3063,247 @@ function renderAvance() {
   $('panelAnomalias').innerHTML = anom.length ? '<div class="panel"><div class="panel-h"><h2 class="txt-warn">' + anom.length + ' cliente' + (anom.length === 1 ? '' : 's') + ' con volumen entregado mayor al programado</h2><p>Revisa que el código cruce bien entre la hoja de ruta y Bees.</p></div><div class="tabla-wrap"><table><thead><tr><th>Código</th><th>Cliente</th><th>Ruta</th><th class="r">Programado</th><th class="r">Entregado</th><th class="r">Diferencia</th></tr></thead><tbody>' +
     anom.slice(0, 50).map(function (r) { return '<tr><td class="num">' + esc(r.codigo) + '</td><td>' + esc(r.cliente) + '</td><td>' + esc(r.ruta) + '</td><td class="r num">' + fmtHl(r.volumenProgramado) + '</td><td class="r num">' + fmtHl(r.volumenEntregado) + '</td><td class="r num txt-warn">+' + fmtHl(r.volumenEntregado - r.volumenProgramado) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' : '';
 
-  renderClientes(filtrado);
+  renderAvanceGeneral(filtrado);
 }
 
-function renderClientes(lista) {
-  $('contCli').textContent = lista.length + ' cliente' + (lista.length === 1 ? '' : 's');
-  var corte = lista.slice(0, limiteCli);
-  $('tablaCli').innerHTML = '<thead><tr><th>Ruta</th><th>Viaje</th><th>Empresa</th><th>Código</th><th>Cliente</th><th>Placa</th><th>Estado</th><th class="r">Programado</th><th class="r">Entregado</th><th class="r">Rechazado</th><th>Motivo</th></tr></thead><tbody>' +
-    (corte.length ? corte.map(function (r) {
-      return '<tr><td><span class="cel-ruta">' + esc(r.ruta || '(Sin ruta)') + '</span></td><td class="num">' + esc(r.viaje || '—') + '</td><td>' + esc(nombreEmpresa(r.empresa)) + '</td><td class="num">' + esc(r.codigo) + '</td><td>' + esc(r.cliente) + '</td><td class="num">' + esc(r.vehiculo) + '</td><td>' + etqEstado(r.estado) +
-        '</td><td class="r num">' + fmtHl(r.volumenProgramado) + '</td><td class="r num txt-ok">' + fmtHl(r.volumenEntregado) + '</td><td class="r num txt-bad">' + fmtHl(r.volumenRechazado) + '</td><td>' + (r.alertaMotivo ? '<span class="etq-al" title="Alerta del cliente' + (r.retro ? ': ' + esc(r.retro) : '') + '">⚠ ' + esc(r.alertaMotivo) + '</span>' : esc(r.motivoRechazo && r.motivoRechazo !== '0' ? r.motivoRechazo : '')) + '</td></tr>';
-    }).join('') : '<tr><td colspan="11" class="vacio">No hay clientes con estos filtros.</td></tr>') + '</tbody>';
-  $('btnMasCli').hidden = lista.length <= limiteCli;
-  $('btnMasCli').onclick = function () { limiteCli += 300; renderClientes(lista); };
+/* ---------------- AVANCE GENERAL (gráficas en % de clientes y de hl) ---------------- */
+var chAv = {};
+function chDestruir(o, k) { if (o[k]) { o[k].destroy(); o[k] = null; } }
+function colorTxt() { return cssVar('--ink-2') || '#444'; }
+function estaAtendido(r) { return r.estado === 'Entregado' || r.estado === 'Parcial' || r.estado === 'Rechazado'; }
+function hlAvance(lista) {   // hl programado repartido en: entregado, rechazado/no entregado de lo atendido y pendiente
+  var o = { prog: 0, ent: 0, rech: 0, pend: 0 };
+  lista.forEach(function (r) {
+    var vp = r.volumenProgramado || 0; o.prog += vp;
+    if (estaAtendido(r)) { var ve = Math.min(vp, r.volumenEntregado || 0); o.ent += ve; o.rech += Math.max(0, vp - ve); }
+    else o.pend += vp;
+  });
+  o.pct = o.prog > 0 ? (o.ent + o.rech) / o.prog * 100 : 0;
+  return o;
+}
+function gaugeCh(id, ley, centro, labels, datos, cols, formato, k) {
+  chDestruir(chAv, k);
+  chAv[k] = new Chart($(id), { type: 'doughnut',
+    data: { labels: labels, datasets: [{ data: datos, backgroundColor: cols, borderColor: cssVar('--surface'), borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '72%', rotation: -90, circumference: 180, layout: { padding: { bottom: 0 } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.label + ': ' + formato(c.parsed); } } } } } });
+}
+function renderAvanceGeneral(lista) {
+  var n = lista.length, cnt = { Entregado: 0, Parcial: 0, Rechazado: 0, Pendiente: 0, Desplanificado: 0 };
+  lista.forEach(function (r) { cnt[r.estado] = (cnt[r.estado] || 0) + 1; });
+  var atend = cnt.Entregado + cnt.Parcial + cnt.Rechazado, pctC = n ? atend / n * 100 : 0;
+  var h = hlAvance(lista);
+  $('avGenSub').textContent = n + ' clientes · ' + fmtHl(h.prog) + ' programados · ' + fechaSel;
+  var cE = cssVar('--e-ent'), cP = cssVar('--e-par'), cR = cssVar('--e-rec'), cN = cssVar('--e-pen');
+  $('gcCli').innerHTML = '<b>' + fmtPct(pctC) + '</b><small>' + atend + ' de ' + n + ' atendidos</small>';
+  gaugeCh('cvAvCli', 'leyAvCli', null, ['Entregado', 'Parcial', 'Rechazado', 'Pendiente / desplan.'], [cnt.Entregado, cnt.Parcial, cnt.Rechazado, cnt.Pendiente + cnt.Desplanificado], [cE, cP, cR, cssVar('--track')], function (v) { return v + ' clientes'; }, 'cli');
+  $('leyAvCli').innerHTML = [['Entregado', cnt.Entregado, cE], ['Parcial', cnt.Parcial, cP], ['Rechazado', cnt.Rechazado, cR], ['Pendiente', cnt.Pendiente + cnt.Desplanificado, cssVar('--track')]].map(function (x) { return '<div><i style="background:' + x[2] + '"></i>' + x[0] + '<b>' + x[1] + '</b><small>' + fmtPct(n ? x[1] / n * 100 : 0) + '</small></div>'; }).join('');
+  $('gcHl').innerHTML = '<b>' + fmtPct(h.pct) + '</b><small>' + fmtNum(h.ent + h.rech, 1) + ' de ' + fmtNum(h.prog, 1) + ' hl</small>';
+  gaugeCh('cvAvHl', 'leyAvHl', null, ['Entregado', 'No entregado (atendido)', 'Pendiente'], [h.ent, h.rech, h.pend], [cE, cR, cssVar('--track')], function (v) { return fmtHl(v); }, 'hl');
+  $('leyAvHl').innerHTML = [['Entregado', h.ent, cE], ['No entregado', h.rech, cR], ['Pendiente', h.pend, cssVar('--track')]].map(function (x) { return '<div><i style="background:' + x[2] + '"></i>' + x[0] + '<b>' + fmtNum(x[1], 1) + '</b><small>' + fmtPct(h.prog ? x[1] / h.prog * 100 : 0) + '</small></div>'; }).join('');
+  // por empresa
+  var emp = {}; lista.forEach(function (r) { var k = nombreEmpresa(r.empresa) || 'Sin empresa'; (emp[k] = emp[k] || []).push(r); });
+  var ke = Object.keys(emp).sort(), opt = function (ejeIdx) { return { responsive: true, maintainAspectRatio: false, indexAxis: ejeIdx, animation: { duration: 700 }, plugins: { legend: { labels: { color: colorTxt(), boxWidth: 12 } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmtPct(c.parsed[ejeIdx === 'y' ? 'x' : 'y']); } } } }, scales: (ejeIdx === 'y' ? { x: { min: 0, max: 100, ticks: { color: colorTxt(), callback: function (v) { return v + '%'; } }, grid: { color: cssVar('--line-soft') } }, y: { ticks: { color: colorTxt() }, grid: { display: false } } } : { y: { min: 0, max: 100, ticks: { color: colorTxt(), callback: function (v) { return v + '%'; } }, grid: { color: cssVar('--line-soft') } }, x: { ticks: { color: colorTxt() }, grid: { display: false } } }) }; };
+  chDestruir(chAv, 'emp');
+  chAv.emp = new Chart($('cvAvEmp'), { type: 'bar', data: { labels: ke, datasets: [
+    { label: '% clientes', data: ke.map(function (k) { var l = emp[k]; return l.length ? l.filter(estaAtendido).length / l.length * 100 : 0; }), backgroundColor: cssVar('--accent'), borderRadius: 5 },
+    { label: '% hl', data: ke.map(function (k) { return hlAvance(emp[k]).pct; }), backgroundColor: cE, borderRadius: 5 }] }, options: opt('y') });
+  // por ruta
+  var rut = {}; lista.forEach(function (r) { var k = r.ruta || '(Sin ruta)'; (rut[k] = rut[k] || []).push(r); });
+  var kr = Object.keys(rut).sort();
+  $('boxAvRuta').style.height = Math.max(180, kr.length * 30 + 60) + 'px';
+  chDestruir(chAv, 'ruta');
+  chAv.ruta = new Chart($('cvAvRuta'), { type: 'bar', data: { labels: kr, datasets: [
+    { label: '% clientes', data: kr.map(function (k) { var l = rut[k]; return l.filter(estaAtendido).length / l.length * 100; }), backgroundColor: cssVar('--accent'), borderRadius: 4 },
+    { label: '% hl', data: kr.map(function (k) { return hlAvance(rut[k]).pct; }), backgroundColor: cE, borderRadius: 4 }] }, options: opt('y') });
 }
 
+/* ---------------- DASHBOARD DE RECHAZO ---------------- */
+var chR = {}, rechExp = {}, rechMed = 'cli', rechMat = 'sup', _rechUlt = null;
+function motivoRech(r) {
+  var m = r.alertaExcelMotivo || r.alertaMotivo || ((r.motivoRechazo && r.motivoRechazo !== '0') ? r.motivoRechazo : '');
+  m = String(m || '').replace(/^NEN-\s*/i, '').replace(/\s+/g, ' ').trim();
+  return m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Sin motivo registrado';
+}
+function zonaRech(r) { return (r.zonaComercial || '').trim() || 'Sin zona'; }
+function supRech(r) { return (r.supervisor || '').trim() || 'Sin supervisor'; }
+function hlRechR(r) { return (r.estado === 'Rechazado' || r.fuenteVol === 'hl') ? (r.volumenRechazado || 0) : 0; }
+function valRech(r) { return rechMed === 'hl' ? hlRechR(r) : 1; }
+function fmtVal(v) { return rechMed === 'hl' ? fmtHl(v) : fmtNum(v, 0); }
+function agruparRech(lista, keyFn) {
+  var m = {};
+  lista.forEach(function (r) {
+    var k = keyFn(r), g = m[k] || (m[k] = { k: k, n: 0, nR: 0, nP: 0, hl: 0, v: 0, filas: [] });
+    g.n++; if (r.estado === 'Rechazado') g.nR++; else g.nP++;
+    g.hl += hlRechR(r); g.v += valRech(r); g.filas.push(r);
+  });
+  return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.v - a.v || b.n - a.n || String(a.k).localeCompare(String(b.k)); });
+}
+function principal(g, keyFn) { var a = agruparRech(g.filas, keyFn); return a.length ? a[0].k : '—'; }
+function leerFiltrosRech() {
+  return { per: $('frPeriodo').value, emp: $('frEmpresa').value, sup: $('frSup').value, zona: $('frZona').value, ruta: $('frRuta').value, tipo: $('frTipo').value };
+}
+function baseRech() {
+  var f = leerFiltrosRech();
+  var uni = f.per === 'todos' ? construirUnificado() : datosDia();
+  poblarOpciones($('frEmpresa'), 'Todas las empresas', Array.from(new Set(uni.map(function (r) { return r.empresa; }).filter(Boolean))).sort(), nombreEmpresa, uni.some(function (r) { return !r.empresa; }));
+  poblarOpciones($('frSup'), 'Todos los supervisores', Array.from(new Set(uni.map(supRech))).sort());
+  poblarOpciones($('frZona'), 'Todas las zonas', Array.from(new Set(uni.map(zonaRech))).sort());
+  poblarOpciones($('frRuta'), 'Todas las rutas', Array.from(new Set(uni.map(function (r) { return r.ruta; }).filter(Boolean))).sort());
+  f = leerFiltrosRech();
+  return { f: f, base: uni.filter(function (r) {
+    if (f.emp && (f.emp === '__sin__' ? r.empresa : r.empresa !== f.emp)) return false;
+    if (f.sup && supRech(r) !== f.sup) return false;
+    if (f.zona && zonaRech(r) !== f.zona) return false;
+    if (f.ruta && r.ruta !== f.ruta) return false;
+    return true;
+  }) };
+}
+function barH(k, id, grupos, colorVar, onClick, maxN) {
+  chDestruir(chR, k);
+  var g = grupos.slice(0, maxN || 10);
+  chR[k] = new Chart($(id), { type: 'bar', data: { labels: g.map(function (x) { return x.k.length > 34 ? x.k.slice(0, 33) + '…' : x.k; }), datasets: [{ data: g.map(function (x) { return x.v; }), backgroundColor: cssVar(colorVar), borderRadius: 5 }] },
+    options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', animation: { duration: 700 },
+      onClick: function (e, els) { if (els.length) onClick(g[els[0].index]); },
+      onHover: function (e, els) { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var x = g[c.dataIndex]; return fmtVal(x.v) + ' · ' + x.nR + ' rech. / ' + x.nP + ' parc.'; } } } },
+      scales: { x: { beginAtZero: true, ticks: { color: colorTxt(), precision: 0 }, grid: { color: cssVar('--line-soft') } }, y: { ticks: { color: colorTxt() }, grid: { display: false } } } } });
+}
+function donutR(k, id, ley, etqs, vals, cols) {
+  chDestruir(chR, k);
+  var t = vals.reduce(function (a, b) { return a + b; }, 0);
+  chR[k] = new Chart($(id), { type: 'doughnut', data: { labels: etqs, datasets: [{ data: vals, backgroundColor: cols, borderColor: cssVar('--surface'), borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%', animation: { duration: 700 }, plugins: { legend: { display: false } } } });
+  $(ley).innerHTML = etqs.map(function (e, i) { return '<div><i style="background:' + cols[i] + '"></i>' + e + '<b>' + fmtVal(vals[i]) + '</b><small>' + fmtPct(t ? vals[i] / t * 100 : 0) + '</small></div>'; }).join('');
+}
+function renderRech() {
+  var B = baseRech(), f = B.f, base = B.base;
+  var rechAll = base.filter(function (r) { return r.estado === 'Rechazado' || r.estado === 'Parcial'; });
+  var rech = f.tipo === 'ambos' ? rechAll : rechAll.filter(function (r) { return r.estado === f.tipo; });
+  _rechUlt = { base: base, rech: rech };
+  var nR = rech.filter(function (r) { return r.estado === 'Rechazado'; }).length, nP = rech.length - nR;
+  var hlR = 0, hlP = 0; base.forEach(function (r) { hlP += r.volumenProgramado || 0; hlR += hlRechR(r); });
+  var conAl = rech.filter(function (r) { return r.alerta || r.alertaExcel; }).length;
+  var gm = agruparRech(rech, motivoRech), nb = base.length;
+  $('tilesRech').innerHTML =
+    tile('Clientes rechazados', nR, '', '--e-rec') + tile('Entregas parciales', nP, '', '--e-par') + tile('Hl rechazado', fmtHl(hlR), 'rechazos totales', '--e-rec') +
+    tileMeta('MR% pedido', nb ? (nR + nP) / nb * 100 : 0, METAS.mrPedido) + tileMeta('MR% volumen', hlP > 0 ? hlR / hlP * 100 : 0, METAS.mrVolumen) +
+    tile('Con alerta', rech.length ? fmtPct(conAl / rech.length * 100) : '—', conAl + ' de ' + rech.length + ' rechazos', '--e-ent') + tile('Motivo principal', gm.length ? esc(gm[0].k) : '—', gm.length ? fmtVal(gm[0].v) : '');
+  // motivos
+  barH('mot', 'cvRMot', gm, '--e-rec', function (g) { abrirDrill('Motivo: ' + g.k, g.filas); }, 12);
+  // alertas (todos los estados)
+  var alert = base.filter(function (r) { return r.alerta || r.alertaExcel; });
+  barH('ale', 'cvRAle', agruparRech(alert, motivoRech), '--accent', function (g) { abrirDrill('Alerta: ' + g.k, g.filas); }, 12);
+  barH('zona', 'cvRZona', agruparRech(rech, zonaRech), '--e-par', function (g) { abrirDrill('Zona de ventas: ' + g.k, g.filas); }, 12);
+  barH('sup', 'cvRSup', agruparRech(rech, supRech), '--e-pen', function (g) { abrirDrill('Supervisor: ' + g.k, g.filas); }, 12);
+  var vR = rech.filter(function (r) { return r.estado === 'Rechazado'; }).reduce(function (a, r) { return a + valRech(r); }, 0), vT = rech.reduce(function (a, r) { return a + valRech(r); }, 0);
+  donutR('tipo', 'cvRTipo', 'leyRTipo', ['Rechazado', 'Parcial'], [vR, vT - vR], [cssVar('--e-rec'), cssVar('--e-par')]);
+  var vA = rech.filter(function (r) { return r.alerta || r.alertaExcel; }).reduce(function (a, r) { return a + valRech(r); }, 0);
+  donutR('al', 'cvRAl', 'leyRAl', ['Con alerta', 'Sin alerta'], [vA, vT - vA], [cssVar('--e-ent'), cssVar('--e-rec')]);
+  // evolución diaria
+  var dias = Array.from(new Set(rech.map(function (r) { return r.fecha; }))).sort();
+  $('panelRDia').hidden = dias.length < 2;
+  chDestruir(chR, 'dia');
+  if (dias.length >= 2) chR.dia = new Chart($('cvRDia'), { type: 'bar', data: { labels: dias.map(formatearFecha), datasets: [
+    { label: 'Rechazado', data: dias.map(function (d) { return rech.filter(function (r) { return r.fecha === d && r.estado === 'Rechazado'; }).reduce(function (a, r) { return a + valRech(r); }, 0); }), backgroundColor: cssVar('--e-rec'), borderRadius: 4 },
+    { label: 'Parcial', data: dias.map(function (d) { return rech.filter(function (r) { return r.fecha === d && r.estado === 'Parcial'; }).reduce(function (a, r) { return a + valRech(r); }, 0); }), backgroundColor: cssVar('--e-par'), borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: { duration: 700 }, plugins: { legend: { labels: { color: colorTxt(), boxWidth: 12 } } }, scales: { x: { stacked: true, ticks: { color: colorTxt() }, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { color: colorTxt() }, grid: { color: cssVar('--line-soft') } } } } });
+  // top offenders de ruta
+  var totRuta = {}; base.forEach(function (r) { var k = r.ruta || '(Sin ruta)'; totRuta[k] = (totRuta[k] || 0) + 1; });
+  var gr = agruparRech(rech, function (r) { return r.ruta || '(Sin ruta)'; }), maxR = gr.length ? gr[0].v || 1 : 1;
+  var h = '<thead><tr><th>#</th><th>Ruta</th><th class="r">Rechazados</th><th class="r">Parciales</th><th class="r">Hl rechazado</th><th class="r">MR% pedido</th><th>Motivo principal</th><th style="min-width:120px">Peso</th></tr></thead><tbody>';
+  if (!gr.length) h += '<tr><td colspan="8" class="vacio">Sin rechazos con estos filtros.</td></tr>';
+  gr.slice(0, 25).forEach(function (g, i) {
+    var ab = !!rechExp['r|' + g.k];
+    h += '<tr class="clk" data-rexp="r|' + esc(g.k) + '"><td><span class="rank">' + (i + 1) + '</span></td><td><span class="cel-ruta">' + (ab ? '▾ ' : '▸ ') + esc(g.k) + '</span></td><td class="r num txt-bad">' + g.nR + '</td><td class="r num txt-warn">' + g.nP + '</td><td class="r num">' + fmtHl(g.hl) + '</td><td class="r num">' + fmtPct((totRuta[g.k] ? g.n / totRuta[g.k] : 0) * 100) + '</td><td>' + esc(principal(g, motivoRech)) + '</td><td><span class="pbar" style="width:' + Math.round(g.v / maxR * 100) + '%"></span></td></tr>';
+    if (ab) {
+      var gm2 = agruparRech(g.filas, motivoRech);
+      h += '<tr class="sub-row"><td colspan="8"><table class="mini-t"><thead><tr><th>Motivo</th><th class="r">Clientes</th><th class="r">Hl</th><th class="r">% de la ruta</th></tr></thead><tbody>' + gm2.map(function (m) {
+        return '<tr class="clk" data-rdr="' + esc(g.k) + '|' + esc(m.k) + '"><td>' + esc(m.k) + '</td><td class="r num">' + m.n + '</td><td class="r num">' + fmtHl(m.hl) + '</td><td class="r num">' + fmtPct(g.n ? m.n / g.n * 100 : 0) + '</td></tr>'; }).join('') + '</tbody></table></td></tr>';
+    }
+  });
+  $('tablaRRuta').innerHTML = h + '</tbody>';
+  // top offenders de motivo
+  var maxM = gm.length ? gm[0].v || 1 : 1;
+  h = '<thead><tr><th>#</th><th>Motivo</th><th class="r">Rechazados</th><th class="r">Parciales</th><th class="r">Hl rechazado</th><th class="r">% del total</th><th>Ruta más afectada</th><th style="min-width:120px">Peso</th></tr></thead><tbody>';
+  if (!gm.length) h += '<tr><td colspan="8" class="vacio">Sin rechazos con estos filtros.</td></tr>';
+  gm.slice(0, 25).forEach(function (g, i) {
+    var ab = !!rechExp['m|' + g.k];
+    h += '<tr class="clk" data-rexp="m|' + esc(g.k) + '"><td><span class="rank">' + (i + 1) + '</span></td><td><span class="cel-ruta">' + (ab ? '▾ ' : '▸ ') + esc(g.k) + '</span></td><td class="r num txt-bad">' + g.nR + '</td><td class="r num txt-warn">' + g.nP + '</td><td class="r num">' + fmtHl(g.hl) + '</td><td class="r num">' + fmtPct(rech.length ? g.n / rech.length * 100 : 0) + '</td><td>' + esc(principal(g, function (r) { return r.ruta || '(Sin ruta)'; })) + '</td><td><span class="pbar" style="width:' + Math.round(g.v / maxM * 100) + '%"></span></td></tr>';
+    if (ab) {
+      var sub = function (titulo, fn, tipo) { return '<div><h5>' + titulo + '</h5><table class="mini-t"><tbody>' + agruparRech(g.filas, fn).slice(0, 8).map(function (x) { return '<tr class="clk" data-rdm="' + tipo + '|' + esc(g.k) + '|' + esc(x.k) + '"><td>' + esc(x.k) + '</td><td class="r num">' + x.n + '</td><td class="r num">' + fmtHl(x.hl) + '</td></tr>'; }).join('') + '</tbody></table></div>'; };
+      h += '<tr class="sub-row"><td colspan="8"><div class="sub-3">' + sub('Por ruta', function (r) { return r.ruta || '(Sin ruta)'; }, 'ruta') + sub('Por zona de ventas', zonaRech, 'zona') + sub('Por supervisor', supRech, 'sup') + '</div></td></tr>';
+    }
+  });
+  $('tablaRMot').innerHTML = h + '</tbody>';
+  renderMatRech(rech, gm);
+  // top clientes
+  var gc = agruparRech(rech, function (r) { return r.codigo; }).slice(0, 15);
+  $('subRCli').textContent = f.per === 'todos' ? 'reincidencia en todos los días cargados' : 'del día seleccionado';
+  $('tablaRCli').innerHTML = '<thead><tr><th>#</th><th>Código</th><th>Cliente</th><th>Ruta</th><th>Supervisor</th><th class="r">Veces</th><th class="r">Hl rechazado</th><th>Motivo principal</th></tr></thead><tbody>' +
+    (gc.length ? gc.map(function (g, i) { var r0 = g.filas[0]; return '<tr class="clk" data-rcli="' + esc(g.k) + '"><td><span class="rank">' + (i + 1) + '</span></td><td class="num">' + esc(g.k) + '</td><td>' + esc(r0.cliente) + '</td><td>' + esc(r0.ruta) + '</td><td>' + esc(supRech(r0)) + '</td><td class="r num">' + g.n + '</td><td class="r num">' + fmtHl(g.hl) + '</td><td>' + esc(principal(g, motivoRech)) + '</td></tr>'; }).join('') : '<tr><td colspan="8" class="vacio">Sin rechazos con estos filtros.</td></tr>') + '</tbody>';
+}
+function renderMatRech(rech, gm) {
+  var fn = rechMat === 'zona' ? zonaRech : rechMat === 'ruta' ? function (r) { return r.ruta || '(Sin ruta)'; } : supRech;
+  var cols = agruparRech(rech, fn).slice(0, 8), mots = gm.slice(0, 10), max = 1, cel = {};
+  mots.forEach(function (m) { cel[m.k] = {}; agruparRech(m.filas, fn).forEach(function (x) { cel[m.k][x.k] = x; if (x.v > max) max = x.v; }); });
+  var h = '<thead><tr><th>Motivo</th>' + cols.map(function (c) { return '<th class="r" title="' + esc(c.k) + '">' + esc(c.k.length > 18 ? c.k.slice(0, 17) + '…' : c.k) + '</th>'; }).join('') + '<th class="r">Total</th></tr></thead><tbody>';
+  if (!mots.length) h += '<tr><td colspan="' + (cols.length + 2) + '" class="vacio">Sin rechazos con estos filtros.</td></tr>';
+  mots.forEach(function (m) {
+    h += '<tr><td>' + esc(m.k) + '</td>' + cols.map(function (c) {
+      var x = cel[m.k][c.k]; if (!x) return '<td class="cel txt-mut">·</td>';
+      var a = Math.min(1, x.v / max) * .75 + .08;
+      return '<td class="cel" data-rcel="' + esc(m.k) + '|' + esc(c.k) + '" style="background:color-mix(in srgb, var(--e-rec) ' + Math.round(a * 100) + '%, transparent)"><b>' + fmtVal(x.v) + '</b></td>'; }).join('') + '<td class="r num"><b>' + fmtVal(m.v) + '</b></td></tr>';
+  });
+  $('tablaRMat').innerHTML = h + '</tbody>';
+}
+/* ventana con los clientes de un grupo, reagrupable por ruta, motivo, zona, supervisor o cliente */
+function abrirDrill(titulo, filas, estado) {
+  var st = estado || { g: 'motivo', pila: [] };
+  var G = { motivo: ['Motivo', motivoRech], ruta: ['Ruta', function (r) { return r.ruta || '(Sin ruta)'; }], zona: ['Zona', zonaRech], sup: ['Supervisor', supRech], cli: ['Cliente', function (r) { return r.codigo + ' · ' + r.cliente; }] };
+  var cur = filas; st.pila.forEach(function (p) { cur = cur.filter(function (r) { return G[p[0]][1](r) === p[1]; }); });
+  var gr = agruparRech(cur, G[st.g][1]), hl = cur.reduce(function (a, r) { return a + hlRechR(r); }, 0);
+  var c = modal('<h3>' + esc(titulo) + '</h3>' +
+    '<div class="txt-mut">' + cur.length + ' cliente' + (cur.length === 1 ? '' : 's') + ' · ' + fmtHl(hl) + ' rechazados' + (st.pila.length ? ' · filtro: ' + st.pila.map(function (p) { return esc(G[p[0]][0] + ' = ' + p[1]); }).join(', ') + ' <button type="button" class="btn-ic" id="dQuitar">Quitar filtro</button>' : '') + '</div>' +
+    '<div class="drill-chips">Abrir por: ' + Object.keys(G).map(function (k) { return '<button type="button" data-g="' + k + '" aria-pressed="' + (st.g === k) + '">' + G[k][0] + '</button>'; }).join('') + '</div>' +
+    '<div class="tabla-wrap" style="max-height:200px;overflow:auto"><table class="mini-t"><thead><tr><th>' + G[st.g][0] + '</th><th class="r">Rechazados</th><th class="r">Parciales</th><th class="r">Hl</th></tr></thead><tbody>' +
+    gr.map(function (g, i) { return '<tr class="clk" data-di="' + i + '"><td>' + esc(g.k) + '</td><td class="r num">' + g.nR + '</td><td class="r num">' + g.nP + '</td><td class="r num">' + fmtHl(g.hl) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    '<div class="tabla-wrap" style="max-height:300px;overflow:auto"><table class="mini-t"><thead><tr><th>Fecha</th><th>Ruta</th><th>Viaje</th><th>Código</th><th>Cliente</th><th>Estado</th><th>Zona</th><th>Supervisor</th><th>Motivo</th><th class="r">Hl prog.</th><th class="r">Hl rech.</th></tr></thead><tbody>' +
+    cur.slice(0, 400).map(function (r) { return '<tr><td class="num">' + esc(r.fecha) + '</td><td>' + esc(r.ruta) + '</td><td class="num">' + esc(r.viaje || '—') + '</td><td class="num">' + esc(r.codigo) + '</td><td>' + esc(r.cliente) + '</td><td>' + etqEstado(r.estado) + '</td><td>' + esc(zonaRech(r)) + '</td><td>' + esc(supRech(r)) + '</td><td>' + esc(motivoRech(r)) + '</td><td class="r num">' + fmtHl(r.volumenProgramado) + '</td><td class="r num txt-bad">' + fmtHl(hlRechR(r)) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    (cur.length > 400 ? '<p class="txt-mut">Se muestran los primeros 400; exporta a Excel para ver todos.</p>' : '') +
+    '<div class="acciones"><button class="btn" type="button" id="dCerrar">Cerrar</button></div>', true);
+  c.querySelector('#dCerrar').onclick = cerrarModal;
+  var q = c.querySelector('#dQuitar'); if (q) q.onclick = function () { st.pila.pop(); abrirDrill(titulo, filas, st); };
+  c.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { st.g = b.getAttribute('data-g'); abrirDrill(titulo, filas, st); }; });
+  c.querySelectorAll('[data-di]').forEach(function (tr) { tr.onclick = function () { var g = gr[+tr.getAttribute('data-di')]; st.pila.push([st.g, g.k]); st.g = st.g === 'motivo' ? 'ruta' : 'motivo'; abrirDrill(titulo, filas, st); }; });
+}
+function wireRech() {
+  ['frPeriodo', 'frEmpresa', 'frSup', 'frZona', 'frRuta', 'frTipo'].forEach(function (id) { $(id).addEventListener('change', renderRech); });
+  $('frMed').addEventListener('click', function (e) { var b = e.target.closest('[data-med]'); if (!b) return; rechMed = b.getAttribute('data-med'); $('frMed').querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); renderRech(); });
+  $('frMat').addEventListener('click', function (e) { var b = e.target.closest('[data-mat]'); if (!b) return; rechMat = b.getAttribute('data-mat'); $('frMat').querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); renderRech(); });
+  $('btnExpRech').addEventListener('click', exportarRech);
+  $('vista-rech').addEventListener('click', function (e) {
+    if (!_rechUlt) return;
+    var rech = _rechUlt.rech, t;
+    if ((t = e.target.closest('[data-rdr]'))) { var p = t.getAttribute('data-rdr').split('|'); abrirDrill('Ruta ' + p[0] + ' · ' + p[1], rech.filter(function (r) { return (r.ruta || '(Sin ruta)') === p[0] && motivoRech(r) === p[1]; })); return; }
+    if ((t = e.target.closest('[data-rdm]'))) { var q = t.getAttribute('data-rdm').split('|'), fn = q[0] === 'ruta' ? function (r) { return r.ruta || '(Sin ruta)'; } : q[0] === 'zona' ? zonaRech : supRech; abrirDrill(q[1] + ' · ' + q[2], rech.filter(function (r) { return motivoRech(r) === q[1] && fn(r) === q[2]; })); return; }
+    if ((t = e.target.closest('[data-rexp]'))) { var k = t.getAttribute('data-rexp'); rechExp[k] = !rechExp[k]; renderRech(); return; }
+    if ((t = e.target.closest('[data-rcel]'))) { var c = t.getAttribute('data-rcel').split('|'), fm = rechMat === 'zona' ? zonaRech : rechMat === 'ruta' ? function (r) { return r.ruta || '(Sin ruta)'; } : supRech; abrirDrill(c[0] + ' · ' + c[1], rech.filter(function (r) { return motivoRech(r) === c[0] && fm(r) === c[1]; })); return; }
+    if ((t = e.target.closest('[data-rcli]'))) { var cod = t.getAttribute('data-rcli'); abrirDrill('Cliente ' + cod, rech.filter(function (r) { return r.codigo === cod; })); return; }
+  });
+}
+function exportarRech() {
+  if (!_rechUlt || !_rechUlt.rech.length) { avisar('No hay rechazos para exportar con estos filtros.', true); return; }
+  var rech = _rechUlt.rech;
+  var det = rech.map(function (r) { return { 'Fecha': r.fecha, 'Ruta': r.ruta, 'Viaje': r.viaje || '', 'Empresa': nombreEmpresa(r.empresa), 'Código': r.codigo, 'Cliente': r.cliente, 'Estado': r.estado, 'Zona de ventas': zonaRech(r), 'Supervisor de ventas': supRech(r), 'Motivo': motivoRech(r), 'Con alerta': (r.alerta || r.alertaExcel) ? 'Sí' : 'No', 'Hl programado': +(r.volumenProgramado || 0).toFixed(3), 'Hl rechazado': +hlRechR(r).toFixed(3) }; });
+  function res(fn) { return agruparRech(rech, fn).map(function (g) { return { 'Grupo': g.k, 'Rechazados': g.nR, 'Parciales': g.nP, 'Hl rechazado': +g.hl.toFixed(3) }; }); }
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(det), 'Detalle');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(res(motivoRech)), 'Por motivo');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(res(function (r) { return r.ruta || '(Sin ruta)'; })), 'Por ruta');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(res(zonaRech)), 'Por zona');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(res(supRech)), 'Por supervisor');
+  descargar(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/octet-stream' }), 'DABRIXO_Rechazo_' + (leerFiltrosRech().per === 'todos' ? 'todos_los_dias' : fechaSel) + '.xlsx');
+}
 /* ---------------- detalle de una ruta ---------------- */
 function abrirRuta(ruta) {
   var d = sifCache && sifCache.fecha === fechaSel ? sifCache : calcularSif(fechaSel);
@@ -4803,11 +5097,11 @@ function refrescar(forzar) {
   if (vista === 'docs') renderDocs();
   if (vista === 'dash') renderDash();
   if (vista === 'recargas') renderRecargas();
-  if (vista === 'clientes' && !forzar) renderAvance();
+  if (vista === 'rech') renderRech();
 }
 function cambiarVista(v) {
   vista = v;
-  ['sif', 'avance', 'mapa', 'pend', 'dash', 'recargas', 'docs', 'clientes'].forEach(function (k) {
+  ['sif', 'avance', 'rech', 'mapa', 'pend', 'dash', 'recargas', 'docs'].forEach(function (k) {
     $('vista-' + k).hidden = k !== v;
     $('tab-' + k).setAttribute('aria-selected', String(k === v));
   });
@@ -4858,12 +5152,13 @@ function wire() {
   wireDocs();
   wireRecargas();
   wireDash();
+  wireRech();
   wireHlRech();
   $('selFecha').addEventListener('change', function (e) { fechaSel = e.target.value; refrescar(true); });
   ['fsEmpresa', 'fsSem', 'fsOrden'].forEach(function (id) { $(id).addEventListener('change', renderSif); });
   $('fsTexto').addEventListener('input', renderSif);
-  ['faEmpresa', 'faRuta', 'faViaje', 'faEstado'].forEach(function (id) { $(id).addEventListener('change', function () { limiteCli = 300; renderAvance(); }); });
-  $('faTexto').addEventListener('input', function () { limiteCli = 300; renderAvance(); });
+  ['faEmpresa', 'faRuta', 'faViaje', 'faEstado'].forEach(function (id) { $(id).addEventListener('change', function () { renderAvance(); }); });
+  $('faTexto').addEventListener('input', function () { renderAvance(); });
   document.addEventListener('change', function (e) {
     var ie = e.target.closest('[data-emp]');
     if (ie) {
