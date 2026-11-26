@@ -701,7 +701,7 @@ table.mat td.cel:hover{outline:2px solid var(--accent);outline-offset:-2px}
       <input type="file" id="inputKml" accept=".kml,.kmz,.xml,.zip" multiple hidden>
       <input type="file" id="inputArchivo" accept=".xlsx,.xls,.xlsm,.csv,.txt" multiple hidden>
       <p class="nota-rail">Puedes subir varios días: cada importación suma y actualiza solo las fechas que trae el archivo.</p>
-      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 26-nov · dashboards de avance y rechazo (v9)</p>
+      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 26-nov · porcentajes en gráficas circulares (v12)</p>
     </div>
 
     <details data-edit>
@@ -878,6 +878,7 @@ table.mat td.cel:hover{outline:2px solid var(--accent);outline-offset:-2px}
           <button class="btn chico" type="button" id="btnExpRech">Exportar a Excel</button>
         </div></div>
         <div class="tiles" id="tilesRech"></div>
+        <div id="avisoRSin" class="aviso-ej" hidden></div>
         <div class="rech-grid">
           <div class="panel"><div class="panel-h"><h2>Motivos de rechazo</h2><p>clic en una barra para abrir sus clientes</p></div><div class="bar-box alto"><canvas id="cvRMot" role="img" aria-label="Motivos de rechazo"></canvas></div></div>
           <div class="panel"><div class="panel-h"><h2>Motivos de las alertas</h2><p>todas las alertas (aunque Bees ya tenga estado)</p></div><div class="bar-box alto"><canvas id="cvRAle" role="img" aria-label="Motivos de las alertas"></canvas></div></div>
@@ -1608,7 +1609,7 @@ function extraerAlertas(filas) {
       else r[c] = String(v).trim();
     });
     if (!r.codigo) continue;
-    if (!r.fecha && r.hora) r.fecha = new Date(r.hora).toISOString().slice(0, 10);   /* sin columna de fecha: la del día de la alerta (se corrige con el nombre del archivo) */
+    if (!r.fecha && r.hora) { r.fecha = new Date(r.hora).toISOString().slice(0, 10); r.fechaDeHora = true; }   /* sin columna de fecha: la del día de la alerta (se corrige con el nombre del archivo) */
     if (r.alerta && !/^s[ií]?$/i.test(r.alerta)) continue;
     if (!r.mr && !r.retro && !r.sub) continue;
     out.push(r);
@@ -2000,7 +2001,8 @@ function construirUnificado() {
     }
     // alertas de clientes (modulación): si Bees ya dio un estado (entregado, parcial, rechazado) manda Bees;
     // si el pedido sigue pendiente (o aún no está en Bees) se deja el motivo de la alerta
-    var al = state.alertas ? state.alertas[fecha + '||' + codigo] : null, alAplica = false;
+    var al = null, alAplica = false;
+    if (state.alertas) { var vv = String((hr && hr.viaje) || (hlr && hlr.viaje) || '1'); al = state.alertas[fecha + '||' + codigo + '||' + vv] || state.alertas[fecha + '||' + codigo] || null; }
     if (al && rep && al.viaje && String(al.viaje) !== String(hr.viaje || '1')) al = null;   // la alerta es de otro viaje del mismo cliente
     var alBeesDef = al && /^(entregado|modificacion parcial|modificación parcial|rechazado|concluido)/i.test(al.estadoBees || '');   // el propio Excel del plan ya trae el estado de Bees
     if (al && !alBeesDef && (estado === 'Pendiente' || estado === 'Desplanificado')) { alAplica = true; motivo = al.motivo || motivo; }
@@ -2459,14 +2461,19 @@ async function importarArchivos(files, tipo) {
         fpa.forEach(function (f) { fechasNuevas.push(f); });
         resumen.push('Productos y precios: ' + nLin + ' líneas de ' + nCli + ' clientes · S/ ' + fmtNum(totImp, 2) + (fpa.length ? ' del ' + fpa.map(formatearFecha).join(', ') : ''));
       } else if (res.tipo === 'alertas') {
+        var mNom = /(\d{4})[-_.](\d{2})[-_.](\d{2})/.exec(f.name), fNom = mNom ? mNom[1] + '-' + mNom[2] + '-' + mNom[3] : '';
+        if (fNom) res.datos.forEach(function (r) { if (r.fechaDeHora) r.fecha = fNom; });   // «DETALLE_PLAN_2026-11-24»: la fecha del plan manda sobre la hora de la alerta
         var fa = {}; res.datos.forEach(function (r) { fa[r.fecha] = 1; });
         var faa = Object.keys(fa).filter(function (f) { return state.cerrados.indexOf(f) === -1; });
         state.alertas = state.alertas || {};
         Object.keys(state.alertas).forEach(function (k) { if (fa[k.split('||')[0]]) delete state.alertas[k]; });
+        var vPorCli = {}; res.datos.forEach(function (r) { var b = r.fecha + '||' + r.codigo; (vPorCli[b] = vPorCli[b] || {})[r.viaje || ''] = 1; });
         var nAl = 0;
         res.datos.forEach(function (r) {
           if (faa.indexOf(r.fecha) === -1) return;
-          state.alertas[r.fecha + '||' + r.codigo] = { motivo: (r.mr || r.sub || '').replace(/^NEN-\s*/i, '').trim() || r.retro, mr: r.mr, retro: r.retro, hora: r.hora, usuario: r.usuario, estadoBees: r.estado, viaje: r.viaje || '' };
+          var b = r.fecha + '||' + r.codigo, multi = Object.keys(vPorCli[b]).length > 1;   // el mismo cliente con alerta en dos viajes: una alerta por viaje
+          var k = multi && r.viaje ? b + '||' + r.viaje : b;
+          state.alertas[k] = { motivo: (r.mr || r.sub || '').replace(/^NEN-\s*/i, '').trim() || r.retro, mr: r.mr, retro: r.retro, hora: r.hora, usuario: r.usuario, estadoBees: r.estado, viaje: r.viaje || '' };
           nAl++;
         });
         faa.forEach(function (f) { fechasNuevas.push(f); });
@@ -3017,7 +3024,7 @@ function renderAvance() {
   var nombres = ['Entregado', 'Parcial', 'Rechazado', 'Pendiente', 'Desplanificado'];
   if (chartDonut) { chartDonut.destroy(); chartDonut = null; }
   chartDonut = new Chart($('cvDonut'), {
-    type: 'doughnut',
+    type: 'doughnut', plugins: [plugPct(4)],
     data: { labels: nombres, datasets: [{ data: nombres.map(function (k) { return cnt[k]; }), backgroundColor: cols, borderColor: cssVar('--surface'), borderWidth: 2 }] },
     options: { responsive: true, maintainAspectRatio: false, animation: false, cutout: '62%', plugins: { legend: { display: false } } }
   });
@@ -3083,7 +3090,7 @@ function hlAvance(lista) {   // hl programado repartido en: entregado, rechazado
 }
 function gaugeCh(id, ley, centro, labels, datos, cols, formato, k) {
   chDestruir(chAv, k);
-  chAv[k] = new Chart($(id), { type: 'doughnut',
+  chAv[k] = new Chart($(id), { type: 'doughnut', plugins: [plugPct(7)],
     data: { labels: labels, datasets: [{ data: datos, backgroundColor: cols, borderColor: cssVar('--surface'), borderWidth: 2 }] },
     options: { responsive: true, maintainAspectRatio: false, cutout: '72%', rotation: -90, circumference: 180, layout: { padding: { bottom: 0 } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.label + ': ' + formato(c.parsed); } } } } } });
 }
@@ -3102,9 +3109,9 @@ function renderAvanceGeneral(lista) {
   $('leyAvHl').innerHTML = [['Entregado', h.ent, cE], ['No entregado', h.rech, cR], ['Pendiente', h.pend, cssVar('--track')]].map(function (x) { return '<div><i style="background:' + x[2] + '"></i>' + x[0] + '<b>' + fmtNum(x[1], 1) + '</b><small>' + fmtPct(h.prog ? x[1] / h.prog * 100 : 0) + '</small></div>'; }).join('');
   // por empresa
   var emp = {}; lista.forEach(function (r) { var k = nombreEmpresa(r.empresa) || 'Sin empresa'; (emp[k] = emp[k] || []).push(r); });
-  var ke = Object.keys(emp).sort(), opt = function (ejeIdx) { return { responsive: true, maintainAspectRatio: false, indexAxis: ejeIdx, animation: { duration: 700 }, plugins: { legend: { labels: { color: colorTxt(), boxWidth: 12 } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmtPct(c.parsed[ejeIdx === 'y' ? 'x' : 'y']); } } } }, scales: (ejeIdx === 'y' ? { x: { min: 0, max: 100, ticks: { color: colorTxt(), callback: function (v) { return v + '%'; } }, grid: { color: cssVar('--line-soft') } }, y: { ticks: { color: colorTxt() }, grid: { display: false } } } : { y: { min: 0, max: 100, ticks: { color: colorTxt(), callback: function (v) { return v + '%'; } }, grid: { color: cssVar('--line-soft') } }, x: { ticks: { color: colorTxt() }, grid: { display: false } } }) }; };
+  var ke = Object.keys(emp).sort(), opt = function (ejeIdx) { return { responsive: true, maintainAspectRatio: false, indexAxis: ejeIdx, animation: { duration: 700 }, plugins: { legend: { labels: { color: colorTxt(), boxWidth: 12 } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmtPct(c.parsed[ejeIdx === 'y' ? 'x' : 'y']); } } } }, layout: { padding: ejeIdx === 'y' ? { right: 64 } : { top: 18 } }, scales: (ejeIdx === 'y' ? { x: { min: 0, max: 100, ticks: { color: colorTxt(), callback: function (v) { return v + '%'; } }, grid: { color: cssVar('--line-soft') } }, y: { ticks: { color: colorTxt() }, grid: { display: false } } } : { y: { min: 0, max: 100, ticks: { color: colorTxt(), callback: function (v) { return v + '%'; } }, grid: { color: cssVar('--line-soft') } }, x: { ticks: { color: colorTxt() }, grid: { display: false } } }) }; };
   chDestruir(chAv, 'emp');
-  chAv.emp = new Chart($('cvAvEmp'), { type: 'bar', data: { labels: ke, datasets: [
+  chAv.emp = new Chart($('cvAvEmp'), { type: 'bar', plugins: [plugEtq(function (d, i, v) { return Math.round(v) + '%'; })], data: { labels: ke, datasets: [
     { label: '% clientes', data: ke.map(function (k) { var l = emp[k]; return l.length ? l.filter(estaAtendido).length / l.length * 100 : 0; }), backgroundColor: cssVar('--accent'), borderRadius: 5 },
     { label: '% hl', data: ke.map(function (k) { return hlAvance(emp[k]).pct; }), backgroundColor: cE, borderRadius: 5 }] }, options: opt('y') });
   // por ruta
@@ -3112,7 +3119,7 @@ function renderAvanceGeneral(lista) {
   var kr = Object.keys(rut).sort();
   $('boxAvRuta').style.height = Math.max(180, kr.length * 30 + 60) + 'px';
   chDestruir(chAv, 'ruta');
-  chAv.ruta = new Chart($('cvAvRuta'), { type: 'bar', data: { labels: kr, datasets: [
+  chAv.ruta = new Chart($('cvAvRuta'), { type: 'bar', plugins: [plugEtq(function (d, i, v) { return fmtPct(v); })], data: { labels: kr, datasets: [
     { label: '% clientes', data: kr.map(function (k) { var l = rut[k]; return l.filter(estaAtendido).length / l.length * 100; }), backgroundColor: cssVar('--accent'), borderRadius: 4 },
     { label: '% hl', data: kr.map(function (k) { return hlAvance(rut[k]).pct; }), backgroundColor: cE, borderRadius: 4 }] }, options: opt('y') });
 }
@@ -3158,20 +3165,47 @@ function baseRech() {
     return true;
   }) };
 }
-function barH(k, id, grupos, colorVar, onClick, maxN) {
+function plugPct(min) {   // porcentaje dentro de cada porción de un gráfico circular
+  return { id: 'pctArco', afterDatasetsDraw: function (ch) {
+    var ds = ch.data.datasets[0], tot = ds.data.reduce(function (a, b) { return a + (+b || 0); }, 0); if (!tot) return;
+    var c = ch.ctx; c.save(); c.font = '700 12px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif'); c.textAlign = 'center'; c.textBaseline = 'middle';
+    ch.getDatasetMeta(0).data.forEach(function (arc, i) {
+      var v = +ds.data[i] || 0, pc = v / tot * 100; if (pc < (min || 4)) return;
+      var pt = arc.getCenterPoint(); c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.35)'; c.strokeText(fmtPct(pc), pt.x, pt.y); c.fillStyle = '#fff'; c.fillText(fmtPct(pc), pt.x, pt.y);
+    });
+    c.restore();
+  } };
+}
+function plugEtq(fn) {   // escribe una etiqueta al extremo de cada barra (horizontal: a la derecha; vertical: arriba)
+  return { id: 'etq', afterDatasetsDraw: function (ch) {
+    var c = ch.ctx, horiz = ch.options.indexAxis === 'y';
+    c.save(); c.font = '600 11.5px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif'); c.fillStyle = colorTxt(); c.textBaseline = 'middle';
+    ch.data.datasets.forEach(function (ds, di) {
+      var meta = ch.getDatasetMeta(di); if (meta.hidden) return;
+      meta.data.forEach(function (bar, i) {
+        var t = fn(di, i, ds.data[i]); if (t === null || t === undefined || t === '') return;
+        if (horiz) { c.textAlign = 'left'; c.fillText(t, bar.x + 6, bar.y); } else { c.textAlign = 'center'; c.fillText(t, bar.x, bar.y - 9); }
+      });
+    });
+    c.restore();
+  } };
+}
+function barH(k, id, grupos, colorVar, onClick, maxN, total) {
   chDestruir(chR, k);
   var g = grupos.slice(0, maxN || 10);
-  chR[k] = new Chart($(id), { type: 'bar', data: { labels: g.map(function (x) { return x.k.length > 34 ? x.k.slice(0, 33) + '…' : x.k; }), datasets: [{ data: g.map(function (x) { return x.v; }), backgroundColor: cssVar(colorVar), borderRadius: 5 }] },
+  var tot = total || grupos.reduce(function (a, x) { return a + x.v; }, 0), pc = function (v) { return tot ? fmtPct(v / tot * 100) : '0.0%'; };
+  chR[k] = new Chart($(id), { type: 'bar', plugins: [plugEtq(function (d, i, v) { return fmtVal(v) + ' · ' + pc(v); })], data: { labels: g.map(function (x) { return x.k.length > 34 ? x.k.slice(0, 33) + '…' : x.k; }), datasets: [{ data: g.map(function (x) { return x.v; }), backgroundColor: cssVar(colorVar), borderRadius: 5 }] },
     options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', animation: { duration: 700 },
       onClick: function (e, els) { if (els.length) onClick(g[els[0].index]); },
       onHover: function (e, els) { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var x = g[c.dataIndex]; return fmtVal(x.v) + ' · ' + x.nR + ' rech. / ' + x.nP + ' parc.'; } } } },
-      scales: { x: { beginAtZero: true, ticks: { color: colorTxt(), precision: 0 }, grid: { color: cssVar('--line-soft') } }, y: { ticks: { color: colorTxt() }, grid: { display: false } } } } });
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var x = g[c.dataIndex]; return fmtVal(x.v) + ' (' + pc(x.v) + ' del total) · ' + x.nR + ' rech. / ' + x.nP + ' parc.'; } } } },
+      layout: { padding: { right: 70 } },
+      scales: { x: { beginAtZero: true, grace: '8%', ticks: { color: colorTxt(), precision: 0 }, grid: { color: cssVar('--line-soft') } }, y: { ticks: { color: colorTxt() }, grid: { display: false } } } } });
 }
 function donutR(k, id, ley, etqs, vals, cols) {
   chDestruir(chR, k);
   var t = vals.reduce(function (a, b) { return a + b; }, 0);
-  chR[k] = new Chart($(id), { type: 'doughnut', data: { labels: etqs, datasets: [{ data: vals, backgroundColor: cols, borderColor: cssVar('--surface'), borderWidth: 2 }] },
+  chR[k] = new Chart($(id), { type: 'doughnut', plugins: [plugPct(4)], data: { labels: etqs, datasets: [{ data: vals, backgroundColor: cols, borderColor: cssVar('--surface'), borderWidth: 2 }] },
     options: { responsive: true, maintainAspectRatio: false, cutout: '62%', animation: { duration: 700 }, plugins: { legend: { display: false } } } });
   $(ley).innerHTML = etqs.map(function (e, i) { return '<div><i style="background:' + cols[i] + '"></i>' + e + '<b>' + fmtVal(vals[i]) + '</b><small>' + fmtPct(t ? vals[i] / t * 100 : 0) + '</small></div>'; }).join('');
 }
@@ -3188,6 +3222,11 @@ function renderRech() {
     tile('Clientes rechazados', nR, '', '--e-rec') + tile('Entregas parciales', nP, '', '--e-par') + tile('Hl rechazado', fmtHl(hlR), 'rechazos totales', '--e-rec') +
     tileMeta('MR% pedido', nb ? (nR + nP) / nb * 100 : 0, METAS.mrPedido) + tileMeta('MR% volumen', hlP > 0 ? hlR / hlP * 100 : 0, METAS.mrVolumen) +
     tile('Con alerta', rech.length ? fmtPct(conAl / rech.length * 100) : '—', conAl + ' de ' + rech.length + ' rechazos', '--e-ent') + tile('Motivo principal', gm.length ? esc(gm[0].k) : '—', gm.length ? fmtVal(gm[0].v) : '');
+  var sinM = rech.filter(function (r) { return motivoRech(r) === 'Sin motivo registrado'; }), sinAl = sinM.filter(function (r) { return !(r.alerta || r.alertaExcel); }).length;
+  var nAlTot = Object.keys(state.alertas || {}).length;
+  $('avisoRSin').hidden = !sinM.length;
+  $('avisoRSin').innerHTML = sinM.length ? '<b>' + sinM.length + ' de ' + rech.length + ' rechazos sin motivo.</b> ' + (nAlTot ? sinAl + ' no tienen alerta en el Excel importado (Alerta = No o el cliente no aparece en ese día)' + (sinM.length - sinAl ? ' y ' + (sinM.length - sinAl) + ' sí tienen alerta pero sin motivo en el Excel' : '') + '. ' : 'Aún no importaste el Excel de alertas (botón «Importar alertas»). ') + '<button type="button" class="btn-ic" id="btnVerSinM">Ver clientes</button>' : '';
+  var bv = $('btnVerSinM'); if (bv) bv.onclick = function () { abrirDrill('Rechazos sin motivo', sinM); };
   // motivos
   barH('mot', 'cvRMot', gm, '--e-rec', function (g) { abrirDrill('Motivo: ' + g.k, g.filas); }, 12);
   // alertas (todos los estados)
