@@ -701,7 +701,7 @@ table.mat td.cel:hover{outline:2px solid var(--accent);outline-offset:-2px}
       <input type="file" id="inputKml" accept=".kml,.kmz,.xml,.zip" multiple hidden>
       <input type="file" id="inputArchivo" accept=".xlsx,.xls,.xlsm,.csv,.txt" multiple hidden>
       <p class="nota-rail">Puedes subir varios días: cada importación suma y actualiza solo las fechas que trae el archivo.</p>
-      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 26-nov · supervisor por zona (v13)</p>
+      <p class="nota-rail" id="verBuild" style="opacity:.75">Versión 27-nov · filtros de recargas independientes (v14)</p>
     </div>
 
     <details data-edit>
@@ -869,10 +869,10 @@ table.mat td.cel:hover{outline:2px solid var(--accent);outline-offset:-2px}
       <section id="vista-rech" class="vista" aria-labelledby="tab-rech" hidden style="flex-direction:column;gap:16px;margin-top:16px">
         <div class="panel"><div class="filtros" id="filtrosRech">
           <select id="frPeriodo" aria-label="Periodo"><option value="dia">Día seleccionado</option><option value="todos">Todos los días cargados</option></select>
-          <select id="frEmpresa" aria-label="Empresa"></select>
+          <select id="rzEmpresa" aria-label="Empresa"></select>
           <select id="frSup" aria-label="Supervisor de ventas"></select>
           <select id="frZona" aria-label="Zona de ventas"></select>
-          <select id="frRuta" aria-label="Ruta"></select>
+          <select id="rzRuta" aria-label="Ruta"></select>
           <select id="frTipo" aria-label="Tipo"><option value="ambos">Rechazados y parciales</option><option value="Rechazado">Solo rechazados</option><option value="Parcial">Solo parciales</option></select>
           <div class="seg-vista" id="frMed" role="group" aria-label="Medir por"><button type="button" data-med="cli" aria-pressed="true">Clientes</button><button type="button" data-med="hl" aria-pressed="false">Hl</button></div>
           <button class="btn chico" type="button" id="btnExpRech">Exportar a Excel</button>
@@ -3158,15 +3158,15 @@ function agruparRech(lista, keyFn) {
 }
 function principal(g, keyFn) { var a = agruparRech(g.filas, keyFn); return a.length ? a[0].k : '—'; }
 function leerFiltrosRech() {
-  return { per: $('frPeriodo').value, emp: $('frEmpresa').value, sup: $('frSup').value, zona: $('frZona').value, ruta: $('frRuta').value, tipo: $('frTipo').value };
+  return { per: $('frPeriodo').value, emp: $('rzEmpresa').value, sup: $('frSup').value, zona: $('frZona').value, ruta: $('rzRuta').value, tipo: $('frTipo').value };
 }
 function baseRech() {
   var f = leerFiltrosRech();
   var uni = f.per === 'todos' ? construirUnificado() : datosDia();
-  poblarOpciones($('frEmpresa'), 'Todas las empresas', Array.from(new Set(uni.map(function (r) { return r.empresa; }).filter(Boolean))).sort(), nombreEmpresa, uni.some(function (r) { return !r.empresa; }));
+  poblarOpciones($('rzEmpresa'), 'Todas las empresas', Array.from(new Set(uni.map(function (r) { return r.empresa; }).filter(Boolean))).sort(), nombreEmpresa, uni.some(function (r) { return !r.empresa; }));
   poblarOpciones($('frSup'), 'Todos los supervisores', Array.from(new Set(uni.map(supRech))).sort());
   poblarOpciones($('frZona'), 'Todas las zonas', Array.from(new Set(uni.map(zonaRech))).sort());
-  poblarOpciones($('frRuta'), 'Todas las rutas', Array.from(new Set(uni.map(function (r) { return r.ruta; }).filter(Boolean))).sort());
+  poblarOpciones($('rzRuta'), 'Todas las rutas', Array.from(new Set(uni.map(function (r) { return r.ruta; }).filter(Boolean))).sort());
   f = leerFiltrosRech();
   return { f: f, base: uni.filter(function (r) {
     if (f.emp && (f.emp === '__sin__' ? r.empresa : r.empresa !== f.emp)) return false;
@@ -3327,7 +3327,7 @@ function abrirDrill(titulo, filas, estado) {
   c.querySelectorAll('[data-di]').forEach(function (tr) { tr.onclick = function () { var g = gr[+tr.getAttribute('data-di')]; st.pila.push([st.g, g.k]); st.g = st.g === 'motivo' ? 'ruta' : 'motivo'; abrirDrill(titulo, filas, st); }; });
 }
 function wireRech() {
-  ['frPeriodo', 'frEmpresa', 'frSup', 'frZona', 'frRuta', 'frTipo'].forEach(function (id) { $(id).addEventListener('change', renderRech); });
+  ['frPeriodo', 'rzEmpresa', 'frSup', 'frZona', 'rzRuta', 'frTipo'].forEach(function (id) { $(id).addEventListener('change', renderRech); });
   $('frMed').addEventListener('click', function (e) { var b = e.target.closest('[data-med]'); if (!b) return; rechMed = b.getAttribute('data-med'); $('frMed').querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); renderRech(); });
   $('frMat').addEventListener('click', function (e) { var b = e.target.closest('[data-mat]'); if (!b) return; rechMat = b.getAttribute('data-mat'); $('frMat').querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); renderRech(); });
   $('btnExpRech').addEventListener('click', exportarRech);
